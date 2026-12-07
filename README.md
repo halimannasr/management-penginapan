@@ -9,6 +9,7 @@ Aplikasi manajemen hotel open source untuk hotel kecil, wisma, guest house, dan 
 | Aplikasi staf | https://halimannasr.github.io/management-penginapan/ | Resepsionis, housekeeping, teknisi, gudang, HRD, akuntan, manajer |
 | Booking tamu | https://halimannasr.github.io/management-penginapan/#/booking | Tamu memesan kamar sendiri |
 | Presensi pegawai | https://halimannasr.github.io/management-penginapan/#/presensi | Dibuka pegawai di HP |
+| Integrasi & API | https://halimannasr.github.io/management-penginapan/#/integrasi | Pembayaran, webhook, kalender OTA, ekspor data |
 | Kode presensi | https://halimannasr.github.io/management-penginapan/#/presensi/kode | Ditampilkan di monitor/tablet meja resepsionis |
 | Kinerja hotel | https://halimannasr.github.io/management-penginapan/#/laporan | Okupansi, ADR, RevPAR, ringkasan operasional |
 | Laporan keuangan | https://halimannasr.github.io/management-penginapan/#/laporan-keuangan | Posisi keuangan, laba rugi, arus kas, neraca saldo |
@@ -33,6 +34,7 @@ Data yang Anda isi hanya tersimpan di browser Anda sendiri, tidak terlihat orang
 | Absensi pegawai | Sidik jari/Face ID perangkat (passkey WebAuthn), selfie + GPS dengan radius, kode QR berganti tiap menit di meja resepsionis, impor log mesin fingerprint (CSV), input manual izin/sakit/cuti, rekap bulanan keterlambatan |
 | Keuangan | Jurnal berpasangan otomatis dari semua transaksi, transaksi cepat untuk non-akuntan, jurnal manual, jurnal pembalik, buku besar, neraca saldo, Laporan Posisi Keuangan, Laba Rugi, dan Arus Kas metode langsung |
 | Laporan manajemen | Okupansi, ADR, RevPAR, pendapatan per sumber dan tipe kamar, pembatalan, piutang, deposit, PBJT terutang, maintenance, stok, kehadiran |
+| Integrasi & API | Instruksi pembayaran (rekening, QRIS, link payment gateway, uang muka), webhook bertanda tangan ke n8n/Make/Zapier/Google Sheets/server lain, impor-ekspor kalender iCal untuk OTA, ekspor jurnal dan data. Lihat [docs/INTEGRASI.md](docs/INTEGRASI.md) |
 | Peran | Admin, manajer, resepsionis, housekeeping, teknisi, gudang, HRD, akuntan; masing-masing melihat menu yang relevan |
 
 ## Catatan akuntansi
@@ -48,7 +50,8 @@ Data yang Anda isi hanya tersimpan di browser Anda sendiri, tidak terlihat orang
 - Data tersimpan di browser satu perangkat (localStorage). Unduh cadangan dari Pengaturan → Data secara rutin.
 - Pemilihan peran tanpa login. Cocok untuk satu komputer resepsionis atau untuk mencoba; untuk banyak perangkat dan login per pegawai, lihat rencana server di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
 - Presensi passkey diverifikasi oleh perangkat; tanda tangan kriptografisnya baru diperiksa server pada tahap server.
-- Pesanan dari halaman booking baru sampai ke hotel setelah tamu menekan tombol WhatsApp.
+- Pesanan dari halaman booking baru sampai ke hotel setelah tamu menekan tombol WhatsApp (atau lewat webhook yang dikirim dari browser yang sama).
+- Payment gateway otomatis dan REST API butuh server; versi ini memakai link pembayaran dan webhook keluar.
 
 ## Menjalankan
 
