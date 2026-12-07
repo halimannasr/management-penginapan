@@ -5,6 +5,7 @@ import { ensureAccounts, trialBalance, incomeStatement, balanceSheet, cashFlow, 
 import { freeRooms, availability, createReservation, assignRoom, checkIn, checkOut, addCharge, addPayment, folio, nightAudit, kpis, cancelReservation, roomStatus } from '../src/domain/frontoffice.js';
 import { createWorkOrder, completeWorkOrder, createItem, moveStock, recordInspection } from '../src/domain/operations.js';
 import { distanceM, rotatingCode, verifyCode, clock, importMachineLog, monthlySummary, setManual } from '../src/domain/attendance.js';
+import { addDays } from '../src/core/dates.js';
 
 function setup() {
   const s = new Store();
@@ -207,9 +208,50 @@ test('kode QR bisa dibentuk untuk teks presensi', async () => {
 test('tamu yang lewat jadwal keluar tetap menempati kamar', async () => {
   const { buildSample } = await import('../src/domain/sample.js');
   const { Store, MemoryAdapter } = await import('../src/core/store.js');
-  const { addDays } = await import('../src/core/dates.js');
   const s = new Store(new MemoryAdapter(buildSample('2027-01-20')));
   const bd = s.settings.businessDate;
   const over = s.all('reservations').filter((r) => r.status === 'checked_in' && r.departure <= bd);
   for (const r of over) assert.ok(!freeRooms(s, null, bd, addDays(bd, 1)).some((x) => x.id === r.roomId));
+});
+
+test('integrasi: peristiwa terkirim ke webhook dengan tanda tangan HMAC yang benar', async () => {
+  const I = await import('../src/domain/integrations.js');
+  const { createHmac } = await import('node:crypto');
+  const s = setup();
+  const sent = [];
+  const fakeFetch = async (url, opt) => { sent.push({ url, opt }); return { ok: true, status: 200 }; };
+  const w = s.tx(() => I.saveWebhook(s, { url: 'https://contoh.invalid/hook', events: ['reservation.created', 'reservation.checked_in'] }));
+  I.startWebhooks(s, { fetchImpl: fakeFetch });
+  const g = s.tx(() => s.insert('guests', { name: 'Uji Webhook', phone: '0811' }));
+  s.tx(() => createReservation(s, { guestId: g.id, roomTypeId: 'std', arrival: s.settings.businessDate, departure: addDays(s.settings.businessDate, 2) }));
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(sent.length, 1);
+  const body = sent[0].opt.body;
+  const msg = JSON.parse(body);
+  assert.equal(msg.event, 'reservation.created');
+  assert.equal(msg.data.guest.name, 'Uji Webhook');
+  const expected = createHmac('sha256', w.secret).update(body).digest('hex');
+  assert.equal(sent[0].opt.headers['X-Wisma-Signature'], `sha256=${expected}`);
+  assert.equal(s.state.integrationLog[0].ok, true);
+  // transaksi gagal tidak mengirim peristiwa
+  assert.throws(() => s.tx(() => { createReservation(s, { guestId: g.id, roomTypeId: 'std', arrival: s.settings.businessDate, departure: addDays(s.settings.businessDate, 1) }); throw new Error('batal'); }));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(sent.length, 1);
+});
+
+test('integrasi: impor dan ekspor iCal', async () => {
+  const I = await import('../src/domain/integrations.js');
+  const s = setup();
+  const bd = s.settings.businessDate;
+  const d = (n) => addDays(bd, n).replace(/-/g, '');
+  const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a1@ota\r\nDTSTART;VALUE=DATE:${d(1)}\r\nDTEND;VALUE=DATE:${d(3)}\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a2@ota\r\nDTSTART;VALUE=DATE:${d(-5)}\r\nDTEND;VALUE=DATE:${d(-3)}\r\nSUMMARY:Lama\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const r1 = s.tx(() => I.importIcs(s, ics, { roomTypeId: 'std', source: 'OTA' }));
+  assert.equal(r1.created, 1); assert.equal(r1.past, 1);
+  const r2 = s.tx(() => I.importIcs(s, ics, { roomTypeId: 'std' }));
+  assert.equal(r2.created, 0); assert.equal(r2.skipped, 1);
+  const out = I.exportIcs(s, { roomTypeId: 'std' });
+  assert.match(out, new RegExp(`DTSTART;VALUE=DATE:${d(1)}`));
+  assert.doesNotMatch(out, /Reserved|Tamu/);
+  assert.equal(I.parseIcs(out).length, 1);
+  assert.equal(I.paymentLink('https://pay.invalid/?ref={kode}&amt={total}', { code: 'R00001', total: 770000.4 }), 'https://pay.invalid/?ref=R00001&amt=770000');
 });
