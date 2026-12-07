@@ -44,6 +44,7 @@ export function createWorkOrder(store, { roomId = null, area = '', title, descri
     status: 'open', reportedAt: new Date().toISOString(), reportedDate: store.settings.businessDate, cost: 0, history: [],
   });
   if (ooo && roomId) setOutOfOrder(store, roomId, true, `${wo.code}: ${title}`);
+  store.event?.('work_order.created', { workOrder: wo });
   return wo;
 }
 
@@ -73,6 +74,7 @@ export function completeWorkOrder(store, id, { cost = 0, method = 'cash', note =
     const room = store.find('rooms', wo.roomId);
     if (room?.ooo && (room.oooReason || '').startsWith(wo.code)) { room.ooo = false; room.oooReason = ''; room.hk = 'dirty'; }
   }
+  store.event?.('work_order.completed', { workOrder: wo });
   return wo;
 }
 
@@ -132,6 +134,7 @@ export function moveStock(store, itemId, { type, qty, unitCost = 0, method = 'ca
       });
     }
   } else throw new Error('Jenis mutasi tidak dikenal');
+  if (type !== 'in' && item.min > 0 && item.stock <= item.min) store.event?.('inventory.low_stock', { item: { id: item.id, sku: item.sku, name: item.name, stock: item.stock, min: item.min, unit: item.unit } });
   return store.insert('stockMoves', { itemId, date, type, qty, unitCost: type === 'in' ? unitCost : Math.round(item.avgCost), value, note, roomId, journalId: journal?.id || null });
 }
 

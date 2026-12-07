@@ -51,10 +51,12 @@ export function clock(store, empId, { date, time, method, lat = null, lng = null
   const rec = store.all('attendance').find((a) => a.empId === empId && a.date === date && a.status === 'hadir');
   if (rec && !rec.out) {
     Object.assign(rec, { out: time, outMethod: method, outLat: lat, outLng: lng, outDistance: distance, outPhoto: photo });
+    store.event?.('attendance.recorded', { employee: { id: emp.id, name: emp.name, nip: emp.nip }, action: 'out', record: rec });
     return { record: rec, action: 'out' };
   }
   if (rec && rec.out) throw new Error(`${emp.name} sudah tercatat masuk dan pulang hari ini`);
   const record = store.insert('attendance', { empId, date, in: time, out: null, method, lat, lng, distance, photo, status: 'hadir', note, source: method });
+  store.event?.('attendance.recorded', { employee: { id: emp.id, name: emp.name, nip: emp.nip }, action: 'in', record });
   return { record, action: 'in' };
 }
 
@@ -109,6 +111,7 @@ export function importMachineLog(store, text) {
     else store.insert('attendance', { empId: emp.id, date, in: tin, out: tout, method: 'machine', status: 'hadir', source: 'machine' });
     imported++;
   }
+  if (imported) store.event?.('attendance.imported', { scans: rows.length, imported, unknownIds: [...unknown] });
   return { scans: rows.length, imported, unknownIds: [...unknown] };
 }
 

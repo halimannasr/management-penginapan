@@ -82,7 +82,9 @@ export function postJournal(store, { date, memo, ref = '', source = 'manual', li
   }
   if (!date) throw new Error('Tanggal jurnal wajib diisi');
   const no = store.nextNumber('journal', 'JU-', 5);
-  return store.insert('journals', { id: newId('ju'), no, date, memo, ref, source, lines: clean, createdAt: new Date().toISOString() });
+  const j = store.insert('journals', { id: newId('ju'), no, date, memo, ref, source, lines: clean, createdAt: new Date().toISOString() });
+  store.event?.('journal.posted', { journal: j });
+  return j;
 }
 
 /** Jurnal balik (untuk koreksi/void), menjaga jejak audit. */

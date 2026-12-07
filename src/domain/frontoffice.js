@@ -58,13 +58,15 @@ export function createReservation(store, input) {
   if (input.roomId && !roomIsFree(store, input.roomId, arrival, departure)) throw new Error('Kamar yang dipilih sudah terpakai pada tanggal tersebut');
   const type = store.find('roomTypes', roomTypeId);
   const code = store.nextNumber('res', 'R', 5);
-  return store.insert('reservations', {
+  const res = store.insert('reservations', {
     code, guestId, roomTypeId, roomId: input.roomId || null, arrival, departure,
     adults: +input.adults || 1, children: +input.children || 0,
     rate: input.rate != null && input.rate !== '' ? +input.rate : type.rate,
     status: input.status || 'confirmed', source: input.source || 'Walk-in',
     notes: input.notes || '', createdAt: new Date().toISOString(),
   });
+  store.event?.('reservation.created', { reservation: res });
+  return res;
 }
 
 export function updateReservation(store, id, patch) {
@@ -75,7 +77,9 @@ export function updateReservation(store, id, patch) {
     if (availability(store, next.roomTypeId, next.arrival, next.departure, { excludeResId: id }) < 1) throw new Error('Tipe kamar penuh pada tanggal tersebut');
     if (next.roomId && !roomIsFree(store, next.roomId, next.arrival, next.departure, id)) throw new Error('Kamar sudah terpakai pada tanggal tersebut');
   }
-  return store.update('reservations', id, patch);
+  const res = store.update('reservations', id, patch);
+  store.event?.('reservation.updated', { reservation: res, changed: Object.keys(patch) });
+  return res;
 }
 
 export function assignRoom(store, resId, roomId) {
@@ -131,7 +135,9 @@ export function addPayment(store, resId, { method = 'cash', amount, date, note =
     date, memo: `${kind === 'deposit' ? 'Deposit' : 'Pembayaran'} ${r.code}`, ref: r.code, source: 'folio',
     lines: [{ account: PAYMENT_ACCOUNT[method] || ACC.cash, debit: amount }, { account: credit, credit: amount }],
   });
-  return store.insert('payments', { resId, date, method, amount, kind, note, journalId: j.id, applied: kind !== 'deposit' });
+  const pay = store.insert('payments', { resId, date, method, amount, kind, note, journalId: j.id, applied: kind !== 'deposit' });
+  store.event?.('payment.received', { payment: pay, reservation: r });
+  return pay;
 }
 
 export function checkIn(store, resId) {
@@ -151,6 +157,7 @@ export function checkIn(store, resId) {
     for (const p of deposits) p.applied = true;
   }
   store.update('reservations', resId, { status: 'checked_in', checkedInAt: new Date().toISOString() });
+  store.event?.('reservation.checked_in', { reservation: r });
   return r;
 }
 
@@ -165,6 +172,7 @@ export function checkOut(store, resId, { toCityLedger = false } = {}) {
     store.update('reservations', resId, { cityLedger: f.balance });
   }
   store.update('reservations', resId, { status: 'checked_out', checkedOutAt: new Date().toISOString() });
+  store.event?.('reservation.checked_out', { reservation: r, folio: folio(store, resId) });
   store.update('rooms', r.roomId, { hk: 'dirty' });
   return r;
 }
@@ -173,6 +181,7 @@ export function cancelReservation(store, resId, { noShow = false } = {}) {
   const r = store.find('reservations', resId);
   if (!['confirmed', 'tentative'].includes(r.status)) throw new Error('Hanya reservasi yang belum check-in yang bisa dibatalkan');
   store.update('reservations', resId, { status: noShow ? 'no_show' : 'cancelled', cancelledAt: new Date().toISOString() });
+  store.event?.(noShow ? 'reservation.no_show' : 'reservation.cancelled', { reservation: r });
 }
 
 /**
@@ -213,6 +222,8 @@ export function nightAudit(store, { markNoShow = true } = {}) {
   const lateCheckout = store.where('reservations', (x) => x.status === 'checked_in' && x.departure <= d);
   store.settings.businessDate = addDays(d, 1);
   store.state.audits = [...(store.state.audits || []), { date: d, at: new Date().toISOString(), posted: posted.length, noShows: noShows.length }];
+  for (const r of noShows) store.event?.('reservation.no_show', { reservation: r });
+  store.event?.('night_audit.closed', { date: d, roomNightsPosted: posted.length, noShows: noShows.length, nextBusinessDate: store.settings.businessDate });
   return { date: d, posted, noShows, lateCheckout, next: store.settings.businessDate };
 }
 
