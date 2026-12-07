@@ -279,6 +279,18 @@ legend { font-weight: 600; font-size: .88rem; padding: 0 .3rem; }
 .occ-bar { height: 12px; background: #efebe4; border-radius: 3px; overflow: hidden; }
 .occ-bar i { display: block; height: 100%; background: var(--oc-fg); }
 
+/* ---------- integrasi ---------- */
+.pre { background: var(--sand); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .75rem; font-size: .8rem; line-height: 1.45; overflow-x: auto; white-space: pre; margin: 0 0 .7rem; }
+code { font-size: .85em; background: #efebe4; padding: .05rem .3rem; border-radius: 3px; }
+.pre code, pre code { background: none; padding: 0; }
+.wrap, code.wrap { word-break: break-all; white-space: normal; }
+.ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .3rem .9rem; margin-top: .4rem; }
+.ev-grid code { font-size: .72rem; color: var(--muted); }
+.qris-preview { display: block; width: 180px; height: auto; border: 1px solid var(--line); border-radius: var(--radius); margin: .4rem 0 .6rem; background: #fff; }
+.pay-box { background: var(--sand); border-radius: var(--radius); padding: .8rem 1rem; margin: .8rem 0; }
+.panel ul { padding-left: 1.2rem; }
+.panel ul.lines { padding-left: 0; }
+
 /* ---------- welcome ---------- */
 .welcome .lead { max-width: 720px; margin-bottom: 1.2rem; }
 .steps { padding-left: 1.2rem; margin: 0; display: grid; gap: .45rem; }

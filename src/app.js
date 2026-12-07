@@ -9,6 +9,8 @@ import * as finance from './views/finance.js';
 import * as settings from './views/settings.js';
 import * as booking from './views/booking.js';
 import * as kiosk from './views/kiosk.js';
+import * as integrations from './views/integrations.js';
+import { startWebhooks } from './domain/integrations.js';
 
 export const store = new Store(new LocalAdapter('wisma:v1'));
 if (!store.all('accounts').length) { ensureAccounts(store); store.adapter.save(store.state); }
@@ -54,6 +56,7 @@ const NAV = [
   ] },
   { group: 'Sistem', items: [
     { id: 'pengaturan', label: 'Pengaturan', view: settings.view, roles: ['admin'] },
+    { id: 'integrasi', label: 'Integrasi & API', view: integrations.view, roles: ['admin'] },
   ] },
 ];
 
@@ -150,6 +153,7 @@ function render() {
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="modal" hidden></div>`;
   v.mount?.($('#view'));
+  showToast();
 }
 
 function mountPublic(app, viewFn, params) {
@@ -210,12 +214,17 @@ window.addEventListener('hashchange', () => { ui.navOpen = false; render(); wind
 
 // ---------- toast & modal ----------
 let toastTimer;
+let toastState = null; // dipasang ulang bila layar dirender ulang selagi toast tampil
+function showToast() {
+  const el = $('#toast'); if (!el) return;
+  if (!toastState || Date.now() > toastState.until) { el.className = 'toast'; return; }
+  el.textContent = toastState.msg; el.className = `toast show ${toastState.kind}`;
+}
 function toast(msg, kind = 'info') {
-  queueMicrotask(() => {
-    const el = $('#toast'); if (!el) return;
-    el.textContent = msg; el.className = `toast show ${kind}`;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.className = 'toast'; }, kind === 'error' ? 6000 : 3500);
-  });
+  const ms = kind === 'error' || kind === 'warn' ? 6000 : 3500;
+  toastState = { msg, kind, until: Date.now() + ms };
+  queueMicrotask(showToast);
+  clearTimeout(toastTimer); toastTimer = setTimeout(showToast, ms + 50);
 }
 
 let modalView = null;
@@ -255,5 +264,13 @@ function closeModal() {
   root.hidden = true; root.innerHTML = ''; modalView = null;
   lastFocus?.focus?.();
 }
+
+// Kirim webhook setelah setiap transaksi; segarkan riwayat jika halaman integrasi sedang dibuka.
+startWebhooks(store, {
+  onDelivered(r, w) {
+    if (!r.ok) toast(`Webhook ${w.name} gagal terkirim. Lihat Integrasi → Webhook.`, 'warn');
+    if (location.hash.startsWith('#/integrasi') && $('#modal')?.hidden) render();
+  },
+});
 
 render();
