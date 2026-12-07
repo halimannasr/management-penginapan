@@ -2,7 +2,24 @@
 
 Aplikasi manajemen hotel open source untuk hotel kecil, wisma, guest house, dan penginapan pesantren/kampus. Berjalan di browser tanpa instalasi dan tanpa server.
 
-**Coba:** buka `index.html` lewat GitHub Pages, lalu pilih **Muat data contoh** untuk melihat hotel rekaan yang sudah berjalan sejak awal bulan lalu.
+## Coba langsung
+
+| Halaman | Link | Untuk |
+|---|---|---|
+| Aplikasi staf | https://halimannasr.github.io/management-penginapan/ | Resepsionis, housekeeping, teknisi, gudang, HRD, akuntan, manajer |
+| Booking tamu | https://halimannasr.github.io/management-penginapan/#/booking | Tamu memesan kamar sendiri |
+| Presensi pegawai | https://halimannasr.github.io/management-penginapan/#/presensi | Dibuka pegawai di HP |
+| Kode presensi | https://halimannasr.github.io/management-penginapan/#/presensi/kode | Ditampilkan di monitor/tablet meja resepsionis |
+| Kinerja hotel | https://halimannasr.github.io/management-penginapan/#/laporan | Okupansi, ADR, RevPAR, ringkasan operasional |
+| Laporan keuangan | https://halimannasr.github.io/management-penginapan/#/laporan-keuangan | Posisi keuangan, laba rugi, arus kas, neraca saldo |
+
+Cara mencoba:
+
+1. Buka link aplikasi staf, lalu tekan **Muat data contoh**. Isinya hotel rekaan dengan 22 kamar, 10 pegawai, dan riwayat sejak awal bulan lalu.
+2. Ganti peran lewat pilihan **Masuk sebagai** di bawah menu kiri untuk melihat tampilan tiap bagian.
+3. Untuk mencoba presensi kode, buka layar kode di satu tab dan layar presensi di tab/HP lain. PIN pegawai contoh = 4 angka terakhir NIP-nya (misalnya NIP 1001 → PIN 1001).
+
+Data yang Anda isi hanya tersimpan di browser Anda sendiri, tidak terlihat orang lain.
 
 ## Yang bisa dilakukan
 
