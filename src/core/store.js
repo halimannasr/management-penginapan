@@ -42,6 +42,9 @@ export function defaultSettings() {
     attendanceSecret: newId('k'),
     inspectionChecklist: ['Tempat tidur & linen', 'Kamar mandi', 'Amenities lengkap', 'AC & lampu', 'TV & remote', 'Lantai & debu', 'Minibar', 'Bau ruangan'],
     isSample: false,
+    // Instruksi pembayaran di halaman booking (tanpa payment gateway otomatis).
+    payment: { enabled: false, depositPct: 0, bankAccounts: '', qrisImage: null, payLink: '', note: '' },
+    integrations: { webhooks: [] },
   };
 }
 
@@ -67,6 +70,8 @@ export class Store {
     const loaded = adapter.load();
     this.state = loaded ? migrate(loaded) : emptyState();
     this.listeners = new Set();
+    this.eventListeners = new Set();
+    this.pending = [];
     this.undo = [];
   }
 
@@ -84,12 +89,23 @@ export class Store {
       if (this.undo.length > 15) this.undo.shift();
       this.adapter.save(this.state);
       this.emit();
+      // Peristiwa domain baru dikirim setelah transaksi berhasil disimpan.
+      const events = this.pending; this.pending = [];
+      for (const ev of events) for (const fn of this.eventListeners) { try { fn(ev); } catch { /* pendengar tidak boleh menggagalkan transaksi */ } }
       return result;
     } catch (e) {
       this.state = JSON.parse(snapshot);
+      this.pending = [];
       throw e;
     }
   }
+
+  /** Catat peristiwa domain (mis. reservation.created) untuk integrasi; dikirim setelah tx sukses. */
+  event(type, data) {
+    this.pending.push({ id: newId('ev'), type, at: new Date().toISOString(), data: JSON.parse(JSON.stringify(data ?? null)) });
+    if (this.pending.length > 500) this.pending.shift();
+  }
+  onEvent(fn) { this.eventListeners.add(fn); return () => this.eventListeners.delete(fn); }
 
   insert(c, obj) {
     const row = { id: obj.id || newId(c.slice(0, 2)), ...obj };
@@ -129,6 +145,8 @@ function migrate(s) {
   const out = { ...base, ...s, settings: { ...base.settings, ...(s.settings || {}) } };
   out.settings.hotel = { ...base.settings.hotel, ...(s.settings?.hotel || {}) };
   out.settings.tax = { ...base.settings.tax, ...(s.settings?.tax || {}) };
+  out.settings.payment = { ...base.settings.payment, ...(s.settings?.payment || {}) };
+  out.settings.integrations = { ...base.settings.integrations, ...(s.settings?.integrations || {}) };
   for (const c of COLLECTIONS) if (!Array.isArray(out[c])) out[c] = [];
   out.version = SCHEMA_VERSION;
   return out;
