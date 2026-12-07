@@ -2,6 +2,7 @@
 import { esc, money, dateLong, field, formData } from '../ui/kit.js';
 import { addDays, diffDays } from '../core/dates.js';
 import { availability, estimate, createReservation } from '../domain/frontoffice.js';
+import { paymentLink, amountDue } from '../domain/integrations.js';
 
 const waNumber = (phone) => { const d = String(phone || '').replace(/\D/g, ''); return d.startsWith('0') ? `62${d.slice(1)}` : d; };
 
@@ -18,19 +19,29 @@ export function page(ctx, params) {
   const done = params.done ? s.all('reservations').find((r) => r.code === params.done) : null;
 
   const header = `<header class="pub-head"><span class="mark" aria-hidden="true">W</span><div><b>${esc(h.name || 'Hotel')}</b><small>${esc(h.address || '')}</small></div></header>`;
-  const demoNote = '<p class="pub-note">Versi tanpa server: pesanan disimpan di browser ini dan perlu dikirim ke hotel lewat WhatsApp agar diterima. Tidak ada pembayaran di halaman ini.</p>';
+  const demoNote = '<p class="pub-note">Versi tanpa server: pesanan disimpan di browser ini dan perlu dikirim ke hotel lewat WhatsApp agar diterima. Pembayaran dicek staf hotel sebelum pesanan dikonfirmasi.</p>';
 
   if (done) {
     const g = s.find('guests', done.guestId);
     const t = s.find('roomTypes', done.roomTypeId);
     const est = estimate(s, done.rate, done.arrival, done.departure);
-    const msg = `Halo ${h.name || ''}, saya ingin memesan kamar.\nKode: ${done.code}\nNama: ${g?.name}\nTipe: ${t?.name}\nTanggal: ${done.arrival} s.d. ${done.departure} (${est.nights} malam)\nTamu: ${done.adults} orang\nPerkiraan total: ${money(est.total)}`;
+    const pay = s.settings.payment;
+    const due = amountDue(pay, est.total);
+    const link = paymentLink(pay.payLink, { code: done.code, total: due, name: g?.name });
+    const payBlock = pay.enabled ? `<div class="pay-box"><h2>Pembayaran</h2>
+      <p>${pay.depositPct ? `Uang muka ${pay.depositPct}%` : 'Jumlah yang dibayar'}: <b>${money(due)}</b>. Cantumkan kode <b>${esc(done.code)}</b> pada berita transfer.</p>
+      ${pay.bankAccounts ? `<pre class="pre">${esc(pay.bankAccounts)}</pre>` : ''}
+      ${pay.qrisImage ? `<img src="${pay.qrisImage}" alt="QRIS ${esc(h.name || 'hotel')}" class="qris-preview" width="200" height="200">` : ''}
+      ${link ? `<p><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Bayar online</a></p>` : ''}
+      ${pay.note ? `<p class="muted">${esc(pay.note)}</p>` : ''}</div>` : '';
+    const msg = `Halo ${h.name || ''}, saya ingin memesan kamar.\nKode: ${done.code}\nNama: ${g?.name}\nTipe: ${t?.name}\nTanggal: ${done.arrival} s.d. ${done.departure} (${est.nights} malam)\nTamu: ${done.adults} orang\nPerkiraan total: ${money(est.total)}${pay.enabled && pay.depositPct ? `\nUang muka: ${money(due)}` : ''}`;
     return {
       html: `${header}<main class="pub-main"><section class="panel">
         <h1>Pesanan ${esc(done.code)} tercatat</h1>
         <p>${esc(t?.name)} · ${dateLong(done.arrival)} sampai ${dateLong(done.departure)} · ${est.nights} malam</p>
-        <p class="pub-total">Perkiraan total ${money(est.total)} <small class="muted">termasuk pajak, dibayar di hotel</small></p>
+        <p class="pub-total">Perkiraan total ${money(est.total)} <small class="muted">termasuk pajak${s.settings.payment.enabled ? '' : ', dibayar di hotel'}</small></p>
         <p>Status: <b>menunggu konfirmasi hotel</b>. Kamar belum dijamin sampai hotel mengonfirmasi.</p>
+        ${payBlock}
         ${h.phone ? `<a class="btn primary big" href="https://wa.me/${waNumber(h.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Kirim pesanan lewat WhatsApp</a>` : `<p class="muted">Hubungi hotel dan sebutkan kode ${esc(done.code)}.</p>`}
         <p><a href="#/booking">Pesan kamar lain</a></p>
       </section>${demoNote}</main>`,
